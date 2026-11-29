@@ -1403,6 +1403,8 @@ class X509Store:
         param = _lib.X509_VERIFY_PARAM_new()
         param = _ffi.gc(param, _lib.X509_VERIFY_PARAM_free)
 
+        if vfy_time.tzinfo is not None:
+            vfy_time = vfy_time.astimezone(datetime.timezone.utc)
         _lib.X509_VERIFY_PARAM_set_time(
             param, calendar.timegm(vfy_time.timetuple())
         )

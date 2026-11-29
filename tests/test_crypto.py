@@ -2846,6 +2846,26 @@ class TestX509StoreContext:
 
         assert str(exc.value) == "certificate has expired"
 
+    def test_verify_with_timezone_aware_time(self) -> None:
+        """
+        An aware verification time is converted to UTC before being passed
+        to OpenSSL.
+        """
+        store = X509Store()
+        store.add_cert(self.root_cert)
+        store.add_cert(self.intermediate_cert)
+        store.set_time(
+            datetime(
+                2020, 8, 2, 19, 11, 19, tzinfo=timezone(timedelta(hours=2))
+            )
+        )
+
+        store_ctx = X509StoreContext(store, self.intermediate_server_cert)
+        with pytest.raises(X509StoreContextError) as exc:
+            store_ctx.verify_certificate()
+
+        assert exc.value.errors[0] == _lib.X509_V_ERR_CERT_NOT_YET_VALID
+
     def test_get_verified_chain(self) -> None:
         """
         `get_verified_chain` returns the verified chain.
