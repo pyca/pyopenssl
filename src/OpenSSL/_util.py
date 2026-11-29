@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import sys
 import warnings
 from typing import Any, Callable, NoReturn, Union
 
@@ -87,7 +86,7 @@ def path_bytes(s: StrOrBytesPath) -> bytes:
     b = os.fspath(s)
 
     if isinstance(b, str):
-        return b.encode(sys.getfilesystemencoding())
+        return os.fsencode(b)
     else:
         return b
 
