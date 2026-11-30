@@ -1693,6 +1693,11 @@ class Context:
 
         pystore = X509Store.__new__(X509Store)
         pystore._store = store
+
+        # The store is owned by the SSL_CTX.  As long as the X509Store Python
+        # object is alive, keep the Context Python object alive.
+        pystore._owner = self
+
         return pystore
 
     @_require_not_used

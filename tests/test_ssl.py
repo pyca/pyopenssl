@@ -17,6 +17,7 @@ import sys
 import time
 import typing
 import uuid
+import weakref
 from errno import (
     EAFNOSUPPORT,
     ECONNREFUSED,
@@ -1929,6 +1930,22 @@ class TestContext:
         context = Context(SSLv23_METHOD)
         store = context.get_cert_store()
         assert isinstance(store, X509Store)
+
+    def test_get_cert_store_keeps_context_alive(self) -> None:
+        """
+        `Context.get_cert_store` keeps the `Context` alive.
+
+        The returned store is owned by the `Context`, so dropping the only
+        reference to the `Context` while the store is still in use frees the
+        store and leaves the `X509Store` pointing at freed memory.
+        """
+        context = Context(SSLv23_METHOD)
+        store = context.get_cert_store()
+        assert store is not None
+        reference = weakref.ref(context)
+        del context
+        gc.collect()
+        assert reference() is not None
 
     def test_set_tlsext_use_srtp_not_bytes(self) -> None:
         """

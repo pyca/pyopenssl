@@ -1307,6 +1307,9 @@ class X509Store:
     def __init__(self) -> None:
         store = _lib.X509_STORE_new()
         self._store = _ffi.gc(store, _lib.X509_STORE_free)
+        # The object that owns the store, when it was borrowed rather than
+        # created by this class.  It must outlive this object.
+        self._owner: Any = None
 
     def add_cert(self, cert: X509) -> None:
         """
