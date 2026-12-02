@@ -4,7 +4,7 @@ Changelog
 Versions are year-based with a strict backward-compatibility policy.
 The third digit is only for regressions.
 
-26.4.1 (UNRELEASED)
+26.5.0 (2026-12-02)
 -------------------
 
 Backward-incompatible changes:
@@ -24,6 +24,7 @@ Changes:
 - Fixed a race in which an exception raised by a verify, ALPN selection, OCSP, or DTLS cookie callback for one ``Connection`` could be raised on an unrelated ``Connection`` created from the same ``Context`` and used concurrently from another thread. Exceptions from these callbacks are now tracked per ``Connection``. Discovered and reported by SecDim Security Research.
 - Fixed exceptions raised by a verify callback registered with ``Connection.set_verify`` being swallowed instead of being propagated to the caller.
 - ``Connection.master_key()`` now returns :obj:`None` for TLS 1.3 connections, which have no master secret, instead of raising ``OpenSSL.SSL.Error``.
+- Maximum supported ``cryptography`` version is now 51.x.
 
 
 26.4.0 (2026-08-01)

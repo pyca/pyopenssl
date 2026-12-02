@@ -21,7 +21,7 @@ jobs:
           - {VERSION: "3.13", NOXSESSION: "tests"}
           - {VERSION: "3.14", NOXSESSION: "tests"}
           - {VERSION: "3.14t", NOXSESSION: "tests"}
-          - {VERSION: "pypy-3.11", NOXSESSION: "tests"}
+          - {VERSION: "pypy3.11", NOXSESSION: "tests"}
           - {VERSION: "3.11", NOXSESSION: "tests-wheel", OS: "windows-latest"}
           - {VERSION: "3.14t", NOXSESSION: "tests-wheel", OS: "windows-latest"}
           # -cryptography-main
@@ -32,14 +32,14 @@ jobs:
           - {VERSION: "3.13", NOXSESSION: "tests-cryptography-main"}
           - {VERSION: "3.14", NOXSESSION: "tests-cryptography-main"}
           - {VERSION: "3.14t", NOXSESSION: "tests-cryptography-main"}
-          - {VERSION: "pypy-3.11", NOXSESSION: "tests-cryptography-main"}
+          - {VERSION: "pypy3.11", NOXSESSION: "tests-cryptography-main"}
           # -cryptography-minimum
           - {VERSION: "3.9", NOXSESSION: "tests-cryptography-minimum"}
           - {VERSION: "3.10", NOXSESSION: "tests-cryptography-minimum"}
           - {VERSION: "3.11", NOXSESSION: "tests-cryptography-minimum"}
           - {VERSION: "3.12", NOXSESSION: "tests-cryptography-minimum"}
           - {VERSION: "3.13", NOXSESSION: "tests-cryptography-minimum"}
-          - {VERSION: "pypy-3.11", NOXSESSION: "tests-cryptography-minimum"}
+          - {VERSION: "pypy3.11", NOXSESSION: "tests-cryptography-minimum"}
           # Cryptography wheels
           - {VERSION: "3.9", NOXSESSION: "tests-cryptography-minimum-wheel"}
           - {VERSION: "3.9", NOXSESSION: "tests-wheel"}
@@ -57,9 +57,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ matrix.PYTHON.VERSION }}
+          activate-environment: true
       - name: Cache custom OpenSSL
         if: matrix.PYTHON.OPENSSL
         id: ossl-cache
@@ -79,7 +80,7 @@ jobs:
         run: |
           cargo install bindgen-cli
           echo "OPENSSL_DIR=${HOME}/ossl" >> $GITHUB_ENV
-      - run: python -m pip install nox
+      - run: uv pip install 'nox[uv]'
       - run: nox
         env:
           NOXSESSION: ${{ matrix.PYTHON.NOXSESSION }}

@@ -1877,7 +1877,9 @@ class TestContext:
                 context.set_tmp_ecdh(curve)
 
         awslc_unsupported_curves = {
+            "BRAINPOOLP224R1",
             "BRAINPOOLP256R1",
+            "BRAINPOOLP320R1",
             "BRAINPOOLP384R1",
             "BRAINPOOLP512R1",
             "SECP192R1",
