@@ -5,6 +5,7 @@ import datetime
 import functools
 import sys
 import typing
+import warnings
 from base64 import b16encode
 from collections.abc import Sequence
 from functools import partial
@@ -21,7 +22,6 @@ else:
 
 from cryptography import utils, x509
 from cryptography.hazmat.primitives.asymmetric import (
-    dsa,
     ec,
     ed448,
     ed25519,
@@ -72,16 +72,28 @@ __all__ = [
     "load_publickey",
 ]
 
+# cryptography deprecated DSA in 51.0.0, and accessing these names emits a
+# warning. We only use them to describe the types of keys we accept, so don't
+# warn users who aren't using DSA.
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", utils.CryptographyDeprecationWarning)
+    from cryptography.hazmat.primitives.asymmetric.dsa import (
+        DSAPrivateKey as _DSAPrivateKey,
+    )
+    from cryptography.hazmat.primitives.asymmetric.dsa import (
+        DSAPublicKey as _DSAPublicKey,
+    )
+
 
 _PrivateKey = Union[
-    dsa.DSAPrivateKey,
+    _DSAPrivateKey,
     ec.EllipticCurvePrivateKey,
     ed25519.Ed25519PrivateKey,
     ed448.Ed448PrivateKey,
     rsa.RSAPrivateKey,
 ]
 _PublicKey = Union[
-    dsa.DSAPublicKey,
+    _DSAPublicKey,
     ec.EllipticCurvePublicKey,
     ed25519.Ed25519PublicKey,
     ed448.Ed448PublicKey,
@@ -288,8 +300,8 @@ class PKey:
         if not isinstance(
             crypto_key,
             (
-                dsa.DSAPrivateKey,
-                dsa.DSAPublicKey,
+                _DSAPrivateKey,
+                _DSAPublicKey,
                 ec.EllipticCurvePrivateKey,
                 ec.EllipticCurvePublicKey,
                 ed25519.Ed25519PrivateKey,
@@ -312,7 +324,7 @@ class PKey:
         if isinstance(
             crypto_key,
             (
-                dsa.DSAPublicKey,
+                _DSAPublicKey,
                 ec.EllipticCurvePublicKey,
                 ed25519.Ed25519PublicKey,
                 ed448.Ed448PublicKey,
