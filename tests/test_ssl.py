@@ -49,7 +49,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 from pretend import raiser
 
-from OpenSSL import SSL
+from OpenSSL import SSL, crypto
 from OpenSSL._util import ffi as _ffi
 from OpenSSL._util import lib as _lib
 from OpenSSL.crypto import (
@@ -850,6 +850,50 @@ class TestContext:
         """
         filename = tmpfile.decode(getfilesystemencoding()) + NON_ASCII
         self._use_certificate_file_test(filename)
+
+    def test_filetype_constants(self, tmp_path: pathlib.Path) -> None:
+        """
+        `OpenSSL.SSL` exports `FILETYPE_PEM` and `FILETYPE_ASN1`, and both
+        work with `Context.use_certificate_file` and
+        `Context.use_privatekey_file`.
+        """
+        assert SSL.FILETYPE_PEM == crypto.FILETYPE_PEM
+        assert SSL.FILETYPE_ASN1 == crypto.FILETYPE_ASN1
+        assert "FILETYPE_PEM" in SSL.__all__
+        assert "FILETYPE_ASN1" in SSL.__all__
+
+        pem_cert_file = tmp_path / "server.pem"
+        pem_key_file = tmp_path / "server.key.pem"
+        pem_cert_file.write_bytes(server_cert_pem)
+        pem_key_file.write_bytes(server_key_pem)
+
+        pem_ctx = Context(SSLv23_METHOD)
+        pem_ctx.use_certificate_file(pem_cert_file, SSL.FILETYPE_PEM)
+        pem_ctx.use_privatekey_file(pem_key_file, SSL.FILETYPE_PEM)
+        pem_ctx.check_privatekey()
+
+        cert_der = x509.load_pem_x509_certificate(
+            server_cert_pem
+        ).public_bytes(serialization.Encoding.DER)
+        cryptography_key = serialization.load_pem_private_key(
+            server_key_pem, password=None
+        )
+        assert isinstance(cryptography_key, rsa.RSAPrivateKey)
+        key_der = cryptography_key.private_bytes(
+            encoding=serialization.Encoding.DER,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+
+        der_cert_file = tmp_path / "server.der"
+        der_key_file = tmp_path / "server.key.der"
+        der_cert_file.write_bytes(cert_der)
+        der_key_file.write_bytes(key_der)
+
+        der_ctx = Context(SSLv23_METHOD)
+        der_ctx.use_certificate_file(der_cert_file, SSL.FILETYPE_ASN1)
+        der_ctx.use_privatekey_file(der_key_file, SSL.FILETYPE_ASN1)
+        der_ctx.check_privatekey()
 
     def test_check_privatekey_valid(self) -> None:
         """
