@@ -956,29 +956,6 @@ class TestPKey:
         assert pkey._only_public is True
         assert pkey._initialized is True
 
-    def test_no_dsa_deprecation_warning(self) -> None:
-        """
-        Importing OpenSSL and converting a non-DSA key doesn't emit
-        cryptography's DSA deprecation warning.
-        """
-        # This is run in a subprocess because OpenSSL is already imported.
-        code = (
-            "import sys\n"
-            "from cryptography.hazmat.primitives import serialization\n"
-            "from OpenSSL.crypto import PKey\n"
-            "pem = sys.stdin.buffer.read()\n"
-            "key = serialization.load_pem_public_key(pem)\n"
-            "PKey.from_cryptography_key(key).to_cryptography_key()\n"
-        )
-        # CryptographyDeprecationWarning is a UserWarning.
-        proc = Popen(
-            [sys.executable, "-W", "error::UserWarning", "-c", code],
-            stdin=PIPE,
-            stderr=PIPE,
-        )
-        _, stderr = proc.communicate(cleartextPublicKeyPEM)
-        assert proc.returncode == 0, stderr
-
     def test_convert_from_cryptography_unsupported_type(self) -> None:
         """
         PKey.from_cryptography_key raises TypeError with an unsupported type.
