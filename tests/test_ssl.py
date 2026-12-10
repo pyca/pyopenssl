@@ -2125,11 +2125,15 @@ class TestApplicationLayerProtoNegotiation:
     Tests for ALPN in PyOpenSSL.
     """
 
-    def test_alpn_success(self) -> None:
+    @pytest.mark.parametrize(
+        "tls_version",
+        [TLS1_2_VERSION, TLS1_3_VERSION],
+        ids=["tls1.2", "tls1.3"],
+    )
+    def test_alpn_success(self, tls_version: int) -> None:
         """
-        Clients and servers that agree on the negotiated ALPN protocol can
-        correct establish a connection, and the agreed protocol is reported
-        by the connections.
+        Both peers report the agreed ALPN protocol after a handshake using
+        the selected TLS version.
         """
         select_args = []
 
@@ -2137,10 +2141,14 @@ class TestApplicationLayerProtoNegotiation:
             select_args.append((conn, options))
             return b"spdy/2"
 
-        client_context = Context(SSLv23_METHOD)
+        client_context = Context(TLS_METHOD)
+        client_context.set_min_proto_version(tls_version)
+        client_context.set_max_proto_version(tls_version)
         client_context.set_alpn_protos([b"http/1.1", b"spdy/2"])
 
-        server_context = Context(SSLv23_METHOD)
+        server_context = Context(TLS_METHOD)
+        server_context.set_min_proto_version(tls_version)
+        server_context.set_max_proto_version(tls_version)
         server_context.set_alpn_select_callback(select)
 
         # Necessary to actually accept the connection
@@ -2160,6 +2168,8 @@ class TestApplicationLayerProtoNegotiation:
 
         interact_in_memory(server, client)
 
+        assert server.get_protocol_version() == tls_version
+        assert client.get_protocol_version() == tls_version
         assert select_args == [(server, [b"http/1.1", b"spdy/2"])]
 
         assert server.get_alpn_proto_negotiated() == b"spdy/2"
