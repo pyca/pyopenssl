@@ -4070,7 +4070,8 @@ class TestConnectionRenegotiate:
     )
     def test_renegotiate(self) -> None:
         """
-        Go through a complete renegotiation cycle.
+        Check that the server reports a pending renegotiation after the
+        request and counts it after the handshake calls.
         """
         server, client = loopback(
             lambda s: loopback_server_factory(s, TLSv1_2_METHOD),
