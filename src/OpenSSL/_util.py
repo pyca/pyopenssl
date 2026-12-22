@@ -2,16 +2,67 @@ from __future__ import annotations
 
 import os
 import sys
+import types
 import warnings
+from collections.abc import Mapping
 from typing import Any, Callable, NoReturn, Union
 
-from cryptography.hazmat.bindings.openssl.binding import Binding
+from OpenSSL import _openssl
+from OpenSSL._conditional import CONDITIONAL_NAMES
 
 StrOrBytesPath = Union[str, bytes, os.PathLike[str], os.PathLike[bytes]]
 
-binding = Binding()
-ffi = binding.ffi
-lib: Any = binding.lib
+
+def _build_conditional_library(
+    lib: Any,
+    conditional_names: Mapping[str, Callable[[], list[str]]],
+) -> Any:
+    """
+    Build a copy of ``lib`` without the names that aren't supported by the
+    OpenSSL we were compiled against.
+    """
+    conditional_lib = types.ModuleType("lib")
+    conditional_lib._original_lib = lib  # type: ignore[attr-defined]
+    excluded_names = set()
+    for condition, names_cb in conditional_names.items():
+        if not getattr(lib, condition):
+            excluded_names.update(names_cb())
+
+    for attr in dir(lib):
+        if attr not in excluded_names:
+            setattr(conditional_lib, attr, getattr(lib, attr))
+
+    return conditional_lib
+
+
+def _load_providers(lib: Any) -> None:
+    """
+    Load OpenSSL's legacy provider, which is needed for the algorithms used by
+    some encrypted private keys (such as RC2).
+    """
+    if not lib.Cryptography_HAS_PROVIDERS:
+        return
+
+    # This is the same variable that controls cryptography's copy of OpenSSL.
+    if os.environ.get("CRYPTOGRAPHY_OPENSSL_NO_LEGACY", "0") in ("", "0"):
+        if lib.OSSL_PROVIDER_load(ffi.NULL, b"legacy") == ffi.NULL:
+            lib.ERR_clear_error()
+            warnings.warn(
+                "OpenSSL 3's legacy provider failed to load. Legacy "
+                "algorithms will not be available. If you need those "
+                "algorithms, check your OpenSSL configuration.",
+                stacklevel=2,
+            )
+
+    # Explicitly loading any provider stops OpenSSL from automatically loading
+    # the default one.
+    if lib.OSSL_PROVIDER_load(ffi.NULL, b"default") == ffi.NULL:
+        raise ImportError("OpenSSL's default provider failed to load")
+
+
+ffi = _openssl.ffi
+lib: Any = _build_conditional_library(_openssl.lib, CONDITIONAL_NAMES)
+_load_providers(lib)
 
 
 # This is a special CFFI allocator that does not bother to zero its memory

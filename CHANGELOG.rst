@@ -4,6 +4,23 @@ Changelog
 Versions are year-based with a strict backward-compatibility policy.
 The third digit is only for regressions.
 
+UNRELEASED
+----------
+
+Backward-incompatible changes:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+- pyOpenSSL is no longer a pure-Python package. It now includes its own bindings to OpenSSL, instead of using
+  ``cryptography``'s. Binary wheels, which include a copy of OpenSSL, are available for the platforms ``cryptography``
+  has wheels for. Installing from source now requires a C compiler and OpenSSL's headers.
+
+Deprecations:
+^^^^^^^^^^^^^
+
+Changes:
+^^^^^^^^
+
+
 26.5.1 (2026-12-02)
 -------------------
 

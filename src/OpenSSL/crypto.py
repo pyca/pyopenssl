@@ -524,7 +524,7 @@ class _EllipticCurve:
 
     def __init__(self, lib: Any, nid: int, name: str) -> None:
         """
-        :param _lib: The :py:mod:`cryptography` binding instance used to
+        :param _lib: The OpenSSL library binding object used to
             interface with OpenSSL.
 
         :param _nid: The OpenSSL NID identifying the curve this object

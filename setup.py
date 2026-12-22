@@ -9,6 +9,8 @@ Installation script for the OpenSSL package.
 
 import os
 import re
+import sys
+import sysconfig
 
 from setuptools import find_packages, setup
 
@@ -56,6 +58,19 @@ LONG = (
 ).format(uri=URI)
 
 
+# This only sets the wheel's tag, cffi decides whether the extension itself
+# uses the limited API.
+if sys.implementation.name != "cpython":
+    LIMITED_API = None
+elif not sysconfig.get_config_var("Py_GIL_DISABLED"):
+    LIMITED_API = "cp39"
+elif sys.version_info >= (3, 15):
+    LIMITED_API = "cp315"
+else:
+    # There's no limited API for free-threaded builds before 3.15.
+    LIMITED_API = None
+
+
 if __name__ == "__main__":
     setup(
         name=find_meta("title"),
@@ -89,9 +104,21 @@ if __name__ == "__main__":
             "Topic :: System :: Networking",
         ],
         python_requires=">=3.9",
-        packages=find_packages(where="src"),
+        packages=find_packages(where="src", include=["OpenSSL", "OpenSSL.*"]),
         package_dir={"": "src"},
+        package_data={"OpenSSL": ["py.typed", "*.pyi"]},
+        cffi_modules=["src/_cffi_src/build_openssl.py:ffi"],
+        options=(
+            {"bdist_wheel": {"py_limited_api": LIMITED_API}}
+            if LIMITED_API
+            else {}
+        ),
         install_requires=[
+            # Must be kept in sync with `build-system.requires` in
+            # pyproject.toml
+            "cffi>=2.0.0; platform_python_implementation != 'PyPy'",
+            "cffi>=2.1.1; python_version >= '3.15' "
+            "and platform_python_implementation != 'PyPy'",
             "cryptography>=49.0.0,<52",
             "typing-extensions>=4.9; python_version < '3.13'",
         ],

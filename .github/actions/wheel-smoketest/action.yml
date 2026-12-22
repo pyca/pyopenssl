@@ -1,0 +1,36 @@
+name: Wheel Smoketest
+description: Tests a built pyOpenSSL wheel by installing it and verifying basic functionality
+
+inputs:
+  python:
+    description: "The Python (a path or a version) to test with"
+    required: true
+
+runs:
+  using: "composite"
+
+  steps:
+    - name: Install the wheel
+      run: |
+        uv venv --python="${PYTHON}" .venv-smoketest
+        # The dependencies come from PyPI, pyOpenSSL itself must come from
+        # wheelhouse/.
+        uv pip install --python .venv-smoketest --only-binary pyopenssl wheelhouse/*.whl
+      env:
+        PYTHON: ${{ inputs.python }}
+      shell: bash
+    - name: Verify the installation and OpenSSL version
+      run: |
+        uv run --no-project --python .venv-smoketest python -m OpenSSL.debug
+        uv run --no-project --python .venv-smoketest python - <<'EOF'
+        from OpenSSL import SSL
+        from OpenSSL._util import ffi, lib
+
+        compiled = ffi.string(lib.OPENSSL_VERSION_TEXT)
+        linked = SSL.SSLeay_version(SSL.SSLEAY_VERSION)
+        assert compiled == linked, (compiled, linked)
+        # Fails with a warning if the legacy provider isn't built in.
+        assert lib.OSSL_PROVIDER_load(ffi.NULL, b"legacy") != ffi.NULL
+        SSL.Connection(SSL.Context(SSL.TLS_METHOD), None)
+        EOF
+      shell: bash

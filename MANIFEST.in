@@ -1,5 +1,6 @@
-include             LICENSE MANIFEST.in *.rst noxfile.py .coveragerc src/OpenSSL/py.typed
+include             LICENSE MANIFEST.in *.rst noxfile.py .coveragerc src/OpenSSL/py.typed src/OpenSSL/_openssl.pyi
 exclude             .readthedocs.yml mypy.ini
 recursive-include   tests           *.py
 recursive-include   doc             *
+recursive-include   src/_cffi_src   *.py
 prune               doc/_build

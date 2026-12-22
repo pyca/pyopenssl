@@ -1,0 +1,251 @@
+name: Wheel Builder
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+  # release.yml calls this to build what it uploads to PyPI.
+  workflow_call:
+  pull_request:
+    paths:
+      - .github/workflows/wheel-builder.yml
+      - .github/workflows/release.yml
+      - .github/actions/wheel-smoketest/**
+      - .github/bin/add_sbom.py
+      - .github/requirements/**
+      - pyproject.toml
+      - setup.py
+      - src/_cffi_src/**
+
+env:
+  BUILD_REQUIREMENTS_PATH: .github/requirements/build-requirements.txt
+
+jobs:
+  sdist:
+    runs-on: ubuntu-latest
+    name: sdist
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: false
+      - run: uv build --build-constraint=$BUILD_REQUIREMENTS_PATH --require-hashes --sdist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pyopenssl-sdist
+          path: dist/pyopenssl*
+
+  manylinux:
+    needs: [sdist]
+    runs-on: ${{ matrix.MANYLINUX.RUNNER }}
+    container:
+      image: ghcr.io/pyca/${{ matrix.MANYLINUX.CONTAINER }}
+      volumes:
+        - /staticnodehost:/staticnodecontainer:rw,rshared
+        - /staticnodehost/24:/__e/node24:ro,rshared
+    strategy:
+      fail-fast: false
+      matrix:
+        PYTHON:
+          # This wheel uses the limited API, so it's for every (GIL-enabled)
+          # CPython we support.
+          - { VERSION: "cp311-cp311" }
+          - { VERSION: "cp314-cp314t" }
+          - { VERSION: "cp315-cp315t" }
+          - { VERSION: "pp312-pypy312_pp80" }
+        MANYLINUX:
+          - { NAME: "manylinux2014_x86_64", CONTAINER: "cryptography-manylinux2014:x86_64", RUNNER: "ubuntu-latest" }
+          - { NAME: "manylinux_2_28_x86_64", CONTAINER: "cryptography-manylinux_2_28:x86_64", RUNNER: "ubuntu-latest"}
+          - { NAME: "manylinux_2_34_x86_64", CONTAINER: "cryptography-manylinux_2_34:x86_64", RUNNER: "ubuntu-latest"}
+          - { NAME: "musllinux_1_2_x86_64", CONTAINER: "cryptography-musllinux_1_2:x86_64", RUNNER: "ubuntu-latest"}
+
+          - { NAME: "manylinux2014_aarch64", CONTAINER: "cryptography-manylinux2014_aarch64", RUNNER: "ubuntu-24.04-arm" }
+          - { NAME: "manylinux_2_28_aarch64", CONTAINER: "cryptography-manylinux_2_28:aarch64", RUNNER: "ubuntu-24.04-arm" }
+          - { NAME: "manylinux_2_34_aarch64", CONTAINER: "cryptography-manylinux_2_34:aarch64", RUNNER: "ubuntu-24.04-arm" }
+          - { NAME: "musllinux_1_2_aarch64", CONTAINER: "cryptography-musllinux_1_2:aarch64", RUNNER: "ubuntu-24.04-arm" }
+
+          - { NAME: "manylinux_2_31_armv7l", CONTAINER: "cryptography-manylinux_2_31:armv7l", RUNNER: "ubuntu-24.04-arm" }
+
+          - { NAME: "manylinux_2_28_ppc64le", CONTAINER: "cryptography-manylinux_2_28:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10" }
+          - { NAME: "manylinux_2_34_ppc64le", CONTAINER: "cryptography-manylinux_2_34:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10" }
+
+        exclude:
+          # There are no readily available musllinux PyPy distributions
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "musllinux_1_2_x86_64", CONTAINER: "cryptography-musllinux_1_2:x86_64", RUNNER: "ubuntu-latest"}
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "musllinux_1_2_aarch64", CONTAINER: "cryptography-musllinux_1_2:aarch64", RUNNER: "ubuntu-24.04-arm" }
+
+            # We also don't build pypy wheels for anything except the latest manylinux
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "manylinux2014_x86_64", CONTAINER: "cryptography-manylinux2014:x86_64", RUNNER: "ubuntu-latest"}
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "manylinux2014_aarch64", CONTAINER: "cryptography-manylinux2014_aarch64", RUNNER: "ubuntu-24.04-arm" }
+
+          # No PyPy on armv7l either
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "manylinux_2_31_armv7l", CONTAINER: "cryptography-manylinux_2_31:armv7l", RUNNER: "ubuntu-24.04-arm" }
+
+          # No PyPy on ppc64le
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "manylinux_2_34_ppc64le", CONTAINER: "cryptography-manylinux_2_34:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10" }
+          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
+            MANYLINUX: { NAME: "manylinux_2_28_ppc64le", CONTAINER: "cryptography-manylinux_2_28:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10" }
+
+    name: "${{ matrix.PYTHON.VERSION }} for ${{ matrix.MANYLINUX.NAME }}"
+    steps:
+      - name: Ridiculous-er workaround for static node
+        run: |
+          cp -R /staticnode/* /staticnodecontainer/
+      - name: Ridiculous alpine workaround for actions support on arm64
+        run: |
+          # This modifies /etc/os-release so the JS actions
+          # from GH can't detect that it's on alpine:aarch64. It will
+          # then use a glibc nodejs, which works fine when gcompat
+          # is installed in the container (which it is)
+          sed -i "s:ID=alpine:ID=NotpineForGHA:" /etc/os-release
+        if: startsWith(matrix.MANYLINUX.NAME, 'musllinux') && endsWith(matrix.MANYLINUX.NAME, 'aarch64')
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pyopenssl-sdist
+      - name: Build the wheel
+        run: |
+          # The manylinux-entrypoint script accounts for uname issues, otherwise
+          # the platform tag on armv7 wheels might be tagged as aarch64 under
+          # docker running on an arm64 CPU
+          manylinux-entrypoint uv build --python=/opt/python/${{ matrix.PYTHON.VERSION }}/bin/python --wheel --require-hashes --build-constraint=$BUILD_REQUIREMENTS_PATH pyopenssl*.tar.gz -o tmpwheelhouse/
+        env:
+          OPENSSL_DIR: /opt/pyca/cryptography/openssl
+          OPENSSL_STATIC: 1
+      - run: auditwheel repair --plat ${{ matrix.MANYLINUX.NAME }} tmpwheelhouse/pyopenssl*.whl -w wheelhouse/
+      - run: /opt/python/cp311-cp311/bin/python .github/bin/add_sbom.py /opt/pyca/cryptography/openssl/sbom.json wheelhouse/pyopenssl*.whl
+      - run: unzip wheelhouse/*.whl -d execstack.check
+      - run: |
+          results=$(readelf -lW execstack.check/OpenSSL/*.so)
+          count=$(echo "$results" | grep -c 'GNU_STACK.*[R ][W ]E' || true)
+          if [ "$count" -ne 0 ]; then
+            exit 1
+          else
+            exit 0
+          fi
+      - uses: ./.github/actions/wheel-smoketest
+        with:
+          python: /opt/python/${{ matrix.PYTHON.VERSION }}/bin/python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "pyopenssl-${{ matrix.MANYLINUX.NAME }}-${{ matrix.PYTHON.VERSION }}"
+          path: wheelhouse/
+
+  macos:
+    needs: [sdist]
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        PYTHON: ["3.14", "3.14t", "3.15t", "pypy3.12"]
+    name: "${{ matrix.PYTHON }} macOS arm64"
+    # Always build with uv's python-build-standalone interpreter, not
+    # whichever Python the runner image happens to ship.
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.PYTHON }}
+          enable-cache: false
+      - uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
+        with:
+          repo: pyca/infra
+          workflow: build-macos-openssl.yml
+          branch: main
+          workflow_conclusion: success
+          name: openssl-macos-arm64
+          path: "../openssl-macos-arm64/"
+          github_token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pyopenssl-sdist
+      - name: Build the wheel
+        run: |
+          OPENSSL_DIR="$(readlink -f ../openssl-macos-arm64/)" \
+              uv build --wheel --require-hashes --build-constraint=$BUILD_REQUIREMENTS_PATH pyopenssl*.tar.gz -o wheelhouse/
+        env:
+          OPENSSL_STATIC: 1
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+          ARCHFLAGS: "-arch arm64"
+          _PYTHON_HOST_PLATFORM: "macosx-11.0-arm64"
+      - run: uv run --no-project --python 3.14 .github/bin/add_sbom.py ../openssl-macos-arm64/sbom.json wheelhouse/pyopenssl*.whl
+      - uses: ./.github/actions/wheel-smoketest
+        with:
+          python: ${{ matrix.PYTHON }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "pyopenssl-macos-arm64-${{ matrix.PYTHON }}"
+          path: wheelhouse/
+
+  windows:
+    needs: [sdist]
+    runs-on: ${{ matrix.WINDOWS.RUNNER }}
+    strategy:
+      fail-fast: false
+      matrix:
+        WINDOWS:
+          - {ARCH: "x86_64", OPENSSL: "win64", RUNNER: "windows-latest"}
+          - {ARCH: "aarch64", OPENSSL: "arm64", RUNNER: "windows-11-arm"}
+        # On Windows arm64 a bare version request gets uv the x86_64 (emulated)
+        # interpreter, so ask for the one we want by name.
+        PYTHON: ["cpython-3.14", "cpython-3.14t", "cpython-3.15t"]
+        include:
+          - WINDOWS: {ARCH: "x86_64", OPENSSL: "win64", RUNNER: "windows-latest"}
+            PYTHON: "pypy-3.12"
+    name: "${{ matrix.PYTHON }} ${{ matrix.WINDOWS.OPENSSL }}"
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
+      PYTHON: ${{ matrix.PYTHON }}-windows-${{ matrix.WINDOWS.ARCH }}-none
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ env.PYTHON }}
+          enable-cache: false
+      - uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
+        with:
+          repo: pyca/infra
+          workflow: build-windows-openssl.yml
+          branch: main
+          workflow_conclusion: success
+          name: "openssl-${{ matrix.WINDOWS.OPENSSL }}"
+          path: "C:/openssl/"
+          github_token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pyopenssl-sdist
+      - name: Build the wheel
+        run: uv build --wheel --require-hashes --build-constraint=$BUILD_REQUIREMENTS_PATH pyopenssl*.tar.gz -o wheelhouse/
+        env:
+          OPENSSL_DIR: "C:/openssl"
+          OPENSSL_STATIC: 1
+      - run: uv run --no-project --python 3.14 .github/bin/add_sbom.py C:/openssl/sbom.json wheelhouse/pyopenssl*.whl
+      - uses: ./.github/actions/wheel-smoketest
+        with:
+          python: ${{ env.PYTHON }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "pyopenssl-${{ matrix.WINDOWS.OPENSSL }}-${{ matrix.PYTHON }}"
+          path: wheelhouse/
