@@ -4,9 +4,11 @@ permissions:
 
 on:
   workflow_dispatch:
-  schedule:
-    # Run daily
-    - cron: "0 10 * * *"
+  # Disabled until this repository has its own credentials for opening the pull
+  # request, see the "generate-token" step.
+  # schedule:
+  #   # Run daily
+  #   - cron: "0 10 * * *"
 
 jobs:
   bump:
