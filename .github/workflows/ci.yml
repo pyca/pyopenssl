@@ -105,7 +105,6 @@ jobs:
           - {IMAGE: "centos-stream10", RUNNER: "ubuntu-latest"}
 
           - {IMAGE: "ubuntu-rolling:aarch64", RUNNER: "ubuntu-24.04-arm"}
-          - {IMAGE: "ubuntu-rolling:armv7l", RUNNER: "ubuntu-24.04-arm"}
           - {IMAGE: "ubuntu-rolling:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10"}
     name: "tests on ${{ matrix.IMAGE.IMAGE }}"
     steps:
@@ -119,6 +118,38 @@ jobs:
           # OPENSSL_ENABLE_SHA1_SIGNATURES is for CentOS 9 Stream
           OPENSSL_ENABLE_SHA1_SIGNATURES: 1
           NOXSESSION: tests
+      - uses: ./.github/actions/upload-coverage
+
+  # Some of GitHub's ARM64 runners can't run 32-bit programs natively, so we
+  # have to be able to set up emulation before starting the container.
+  linux-armv7l:
+    runs-on: ubuntu-24.04-arm
+    name: "tests on ubuntu-rolling:armv7l"
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/pyca/cryptography-runner-ubuntu-rolling:armv7l
+      NOXSESSION: tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup 32-bit ARM emulation
+        uses: ./.github/actions/arm32-emulation
+        with:
+          image: ${{ env.IMAGE }}
+      - name: Start container
+        run: |
+          docker run --detach --init --name armv7l --platform linux/arm/v7 \
+            --volume "${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}" \
+            --workdir "${GITHUB_WORKSPACE}" \
+            --env NOXSESSION --env CI --env GITHUB_ACTIONS \
+            "$IMAGE" sleep infinity
+      - run: docker exec armv7l /venv/bin/python -m pip install 'nox[uv]'
+      - run: docker exec armv7l /venv/bin/nox
+      # The container runs as root, but the coverage step doesn't.
+      - name: Fix file ownership
+        if: ${{ always() }}
+        run: sudo chown -R "$(id -u):$(id -g)" "${GITHUB_WORKSPACE}"
       - uses: ./.github/actions/upload-coverage
 
   alpine:
@@ -258,7 +289,7 @@ jobs:
 
   all-green:
     runs-on: ubuntu-latest
-    needs: [linux, distros, alpine, macos, windows, linux-downstream]
+    needs: [linux, distros, linux-armv7l, alpine, macos, windows, linux-downstream]
     if: ${{ always() }}
     timeout-minutes: 3
     steps:

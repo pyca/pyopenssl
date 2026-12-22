@@ -9,8 +9,10 @@ on:
     paths:
       - .github/workflows/wheel-builder.yml
       - .github/workflows/release.yml
+      - .github/actions/arm32-emulation/**
       - .github/actions/wheel-smoketest/**
       - .github/bin/add_sbom.py
+      - .github/bin/wheel_smoketest.sh
       - .github/requirements/**
       - pyproject.toml
       - setup.py
@@ -66,8 +68,6 @@ jobs:
           - { NAME: "manylinux_2_34_aarch64", CONTAINER: "cryptography-manylinux_2_34:aarch64", RUNNER: "ubuntu-24.04-arm" }
           - { NAME: "musllinux_1_2_aarch64", CONTAINER: "cryptography-musllinux_1_2:aarch64", RUNNER: "ubuntu-24.04-arm" }
 
-          - { NAME: "manylinux_2_31_armv7l", CONTAINER: "cryptography-manylinux_2_31:armv7l", RUNNER: "ubuntu-24.04-arm" }
-
           - { NAME: "manylinux_2_28_ppc64le", CONTAINER: "cryptography-manylinux_2_28:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10" }
           - { NAME: "manylinux_2_34_ppc64le", CONTAINER: "cryptography-manylinux_2_34:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10" }
 
@@ -83,10 +83,6 @@ jobs:
             MANYLINUX: { NAME: "manylinux2014_x86_64", CONTAINER: "cryptography-manylinux2014:x86_64", RUNNER: "ubuntu-latest"}
           - PYTHON: { VERSION: "pp312-pypy312_pp80" }
             MANYLINUX: { NAME: "manylinux2014_aarch64", CONTAINER: "cryptography-manylinux2014_aarch64", RUNNER: "ubuntu-24.04-arm" }
-
-          # No PyPy on armv7l either
-          - PYTHON: { VERSION: "pp312-pypy312_pp80" }
-            MANYLINUX: { NAME: "manylinux_2_31_armv7l", CONTAINER: "cryptography-manylinux_2_31:armv7l", RUNNER: "ubuntu-24.04-arm" }
 
           # No PyPy on ppc64le
           - PYTHON: { VERSION: "pp312-pypy312_pp80" }
@@ -140,6 +136,70 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "pyopenssl-${{ matrix.MANYLINUX.NAME }}-${{ matrix.PYTHON.VERSION }}"
+          path: wheelhouse/
+
+  # Some of GitHub's ARM64 runners can't run 32-bit programs natively, so we
+  # have to be able to set up emulation before starting the container.
+  manylinux-armv7l:
+    needs: [sdist]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # There's no PyPy on armv7l
+        PYTHON: ["cp311-cp311", "cp314-cp314t", "cp315-cp315t"]
+    name: "${{ matrix.PYTHON }} for manylinux_2_31_armv7l"
+    env:
+      IMAGE: ghcr.io/pyca/cryptography-manylinux_2_31:armv7l
+      PYTHON: /opt/python/${{ matrix.PYTHON }}/bin/python
+    defaults:
+      run:
+        # Everything runs in the container, unless it says otherwise.
+        shell: docker exec armv7l bash -e {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pyopenssl-sdist
+      - name: Setup 32-bit ARM emulation
+        uses: ./.github/actions/arm32-emulation
+        with:
+          image: ${{ env.IMAGE }}
+      - name: Start container
+        # RUNNER_TEMP is where the scripts for each step are.
+        run: |
+          docker run --detach --init --name armv7l --platform linux/arm/v7 \
+            --volume "${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}" \
+            --volume "${RUNNER_TEMP}:${RUNNER_TEMP}" \
+            --workdir "${GITHUB_WORKSPACE}" \
+            --env BUILD_REQUIREMENTS_PATH --env PYTHON \
+            "$IMAGE" sleep infinity
+        shell: bash
+      - name: Build the wheel
+        run: |
+          # The manylinux-entrypoint script accounts for uname issues, otherwise
+          # the platform tag might be aarch64.
+          OPENSSL_DIR=/opt/pyca/cryptography/openssl OPENSSL_STATIC=1 \
+              manylinux-entrypoint uv build --python=$PYTHON --wheel --require-hashes --build-constraint=$BUILD_REQUIREMENTS_PATH pyopenssl*.tar.gz -o tmpwheelhouse/
+      - run: auditwheel repair --plat manylinux_2_31_armv7l tmpwheelhouse/pyopenssl*.whl -w wheelhouse/
+      - run: /opt/python/cp311-cp311/bin/python .github/bin/add_sbom.py /opt/pyca/cryptography/openssl/sbom.json wheelhouse/pyopenssl*.whl
+      - run: unzip wheelhouse/*.whl -d execstack.check
+      - run: |
+          results=$(readelf -lW execstack.check/OpenSSL/*.so)
+          count=$(echo "$results" | grep -c 'GNU_STACK.*[R ][W ]E' || true)
+          if [ "$count" -ne 0 ]; then
+            exit 1
+          else
+            exit 0
+          fi
+      - run: .github/bin/wheel_smoketest.sh $PYTHON
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "pyopenssl-manylinux_2_31_armv7l-${{ matrix.PYTHON }}"
           path: wheelhouse/
 
   macos:
