@@ -164,7 +164,7 @@ def get_extension_kwargs() -> dict[str, Any]:
         else:
             extra_link_args.append("-Wl,--exclude-libs,ALL")
 
-    return {
+    kwargs: dict[str, Any] = {
         "define_macros": define_macros,
         "include_dirs": [str(d) for d in include_dirs],
         "library_dirs": [str(d) for d in lib_dirs],
@@ -173,3 +173,9 @@ def get_extension_kwargs() -> dict[str, Any]:
         "extra_compile_args": extra_compile_args,
         "extra_link_args": extra_link_args,
     }
+    if sys.implementation.name != "cpython":
+        # cffi asks for the limited API by default. PyPy doesn't have one, and
+        # on Windows that gives the extension a file name that PyPy won't
+        # import.
+        kwargs["py_limited_api"] = False
+    return kwargs
