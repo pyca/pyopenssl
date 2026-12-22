@@ -13,9 +13,9 @@ runs:
     - name: Install the wheel
       run: |
         uv venv --python="${PYTHON}" .venv-smoketest
-        # The dependencies come from PyPI, pyOpenSSL itself must come from
-        # wheelhouse/.
-        uv pip install --python .venv-smoketest --only-binary pyopenssl wheelhouse/*.whl
+        # Require a wheel for cryptography, so that we find out if we're
+        # building for a platform or ABI that it doesn't have one for.
+        uv pip install --python .venv-smoketest --only-binary cryptography wheelhouse/*.whl
       env:
         PYTHON: ${{ inputs.python }}
       shell: bash

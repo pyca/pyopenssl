@@ -148,7 +148,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        PYTHON: ["3.14", "3.14t", "3.15t", "pypy3.12"]
+        # This is PyPy 8.0. Wheels are specific to a PyPy ABI, and we want the
+        # same one (pp80) as our manylinux wheels and cryptography's wheels.
+        PYTHON: ["3.14", "3.14t", "3.15t", "pypy3.12.14"]
     name: "${{ matrix.PYTHON }} macOS arm64"
     # Always build with uv's python-build-standalone interpreter, not
     # whichever Python the runner image happens to ship.
@@ -207,7 +209,8 @@ jobs:
         PYTHON: ["cpython-3.14", "cpython-3.14t", "cpython-3.15t"]
         include:
           - WINDOWS: {ARCH: "x86_64", OPENSSL: "win64", RUNNER: "windows-latest"}
-            PYTHON: "pypy-3.12"
+            # PyPy 8.0, see the macOS job
+            PYTHON: "pypy-3.12.14"
     name: "${{ matrix.PYTHON }} ${{ matrix.WINDOWS.OPENSSL }}"
     env:
       UV_PYTHON_PREFERENCE: only-managed
