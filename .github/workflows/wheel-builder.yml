@@ -10,7 +10,6 @@ on:
       - .github/workflows/wheel-builder.yml
       - .github/workflows/release.yml
       - .github/actions/arm32-emulation/**
-      - .github/actions/wheel-smoketest/**
       - .github/bin/add_sbom.py
       - .github/bin/wheel_smoketest.sh
       - .github/requirements/**
@@ -130,9 +129,7 @@ jobs:
           else
             exit 0
           fi
-      - uses: ./.github/actions/wheel-smoketest
-        with:
-          python: /opt/python/${{ matrix.PYTHON.VERSION }}/bin/python
+      - run: .github/bin/wheel_smoketest.sh /opt/python/${{ matrix.PYTHON.VERSION }}/bin/python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "pyopenssl-${{ matrix.MANYLINUX.NAME }}-${{ matrix.PYTHON.VERSION }}"
@@ -247,9 +244,7 @@ jobs:
           ARCHFLAGS: "-arch arm64"
           _PYTHON_HOST_PLATFORM: "macosx-11.0-arm64"
       - run: uv run --no-project --python 3.14 .github/bin/add_sbom.py ../openssl-macos-arm64/sbom.json wheelhouse/pyopenssl*.whl
-      - uses: ./.github/actions/wheel-smoketest
-        with:
-          python: ${{ matrix.PYTHON }}
+      - run: .github/bin/wheel_smoketest.sh ${{ matrix.PYTHON }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "pyopenssl-macos-arm64-${{ matrix.PYTHON }}"
@@ -305,9 +300,7 @@ jobs:
           OPENSSL_DIR: "C:/openssl"
           OPENSSL_STATIC: 1
       - run: uv run --no-project --python 3.14 .github/bin/add_sbom.py C:/openssl/sbom.json wheelhouse/pyopenssl*.whl
-      - uses: ./.github/actions/wheel-smoketest
-        with:
-          python: ${{ env.PYTHON }}
+      - run: .github/bin/wheel_smoketest.sh ${{ env.PYTHON }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "pyopenssl-${{ matrix.WINDOWS.OPENSSL }}-${{ matrix.PYTHON }}"
