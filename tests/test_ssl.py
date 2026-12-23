@@ -1342,7 +1342,7 @@ class TestContext:
     @pytest.mark.skipif(
         not platform.startswith("linux"),
         reason="Loading fallback paths is a linux-specific behavior to "
-        "accommodate pyca/cryptography manylinux wheels",
+        "accommodate manylinux wheels",
     )
     def test_fallback_default_verify_paths(
         self, monkeypatch: pytest.MonkeyPatch
@@ -1876,32 +1876,19 @@ class TestContext:
             with pytest.deprecated_call():
                 context.set_tmp_ecdh(curve)
 
-        awslc_unsupported_curves = {
-            "BRAINPOOLP224R1",
-            "BRAINPOOLP256R1",
-            "BRAINPOOLP320R1",
-            "BRAINPOOLP384R1",
-            "BRAINPOOLP512R1",
-            "SECP192R1",
-            "SECT163K1",
-            "SECT163R2",
-            "SECT233K1",
-            "SECT233R1",
-            "SECT283K1",
-            "SECT283R1",
-            "SECT409K1",
-            "SECT409R1",
-            "SECT571K1",
-            "SECT571R1",
-        }
+        # Not every library supports every curve, for example AWS-LC and
+        # CentOS's OpenSSL don't.
+        supported = {curve.name for curve in get_elliptic_curves()}
+        aliases = {"secp192r1": "prime192v1", "secp256r1": "prime256v1"}
+        assert "prime256v1" in supported
         for name in dir(ec.EllipticCurveOID):
             if name.startswith("_"):
                 continue
-            if conftest.is_awslc and name in awslc_unsupported_curves:
-                continue
             oid = getattr(ec.EllipticCurveOID, name)
-            cryptography_curve = ec.get_curve_for_oid(oid)
-            context.set_tmp_ecdh(cryptography_curve())
+            cryptography_curve = ec.get_curve_for_oid(oid)()
+            curve_name = cryptography_curve.name
+            if aliases.get(curve_name, curve_name) in supported:
+                context.set_tmp_ecdh(cryptography_curve)
 
     def test_set_session_cache_mode_wrong_args(self) -> None:
         """

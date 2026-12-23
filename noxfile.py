@@ -9,21 +9,15 @@ MINIMUM_CRYPTOGRAPHY_VERSION = "49.0.0"
 @nox.session
 @nox.session(name="tests-cryptography-main")
 @nox.session(name="tests-cryptography-minimum")
-@nox.session(name="tests-wheel")
-@nox.session(name="tests-cryptography-minimum-wheel")
 @nox.session(name="tests-random-order")
 def tests(session: nox.Session) -> None:
     cryptography_version = None
-    use_wheel = False
     random_order = False
 
     if "cryptography-main" in session.name:
         cryptography_version = "main"
     elif "cryptography-minimum" in session.name:
         cryptography_version = "minimum"
-
-    if "wheel" in session.name:
-        use_wheel = True
 
     if "random-order" in session.name:
         random_order = True
@@ -36,17 +30,11 @@ def tests(session: nox.Session) -> None:
     if random_order:
         deps.append("pytest-randomly")
 
-    extra_install_args = []
-    if not use_wheel:
-        extra_install_args.append("--no-binary")
-        extra_install_args.append("cryptography")
-
     session.install(*deps)
-    session.install("-e", ".[test]", *extra_install_args)
+    session.install("-e", ".[test]")
     if cryptography_version == "main":
         session.install("git+https://github.com/pyca/cryptography.git")
 
-    session.run("openssl", "version", external=True)
     session.run("coverage", "run", "--parallel", "-m", "OpenSSL.debug")
     session.run(
         "coverage", "run", "--parallel", "-m", "pytest", "-v", *session.posargs
