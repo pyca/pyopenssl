@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ${{ matrix.PYTHON.OS || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -21,9 +21,9 @@ jobs:
           - {VERSION: "3.13", NOXSESSION: "tests"}
           - {VERSION: "3.14", NOXSESSION: "tests"}
           - {VERSION: "3.14t", NOXSESSION: "tests"}
+          - {VERSION: "3.15", NOXSESSION: "tests"}
+          - {VERSION: "3.15t", NOXSESSION: "tests"}
           - {VERSION: "pypy3.11", NOXSESSION: "tests"}
-          - {VERSION: "3.11", NOXSESSION: "tests-wheel", OS: "windows-latest"}
-          - {VERSION: "3.14t", NOXSESSION: "tests-wheel", OS: "windows-latest"}
           # -cryptography-main
           - {VERSION: "3.9", NOXSESSION: "tests-cryptography-main"}
           - {VERSION: "3.10", NOXSESSION: "tests-cryptography-main"}
@@ -45,8 +45,18 @@ jobs:
           - {VERSION: "3.9", NOXSESSION: "tests-wheel"}
           # Random order
           - {VERSION: "3.9", NOXSESSION: "tests-random-order"}
-          # aws-lc
-          - {VERSION: "3.14", NOXSESSION: "tests-cryptography-main", OPENSSL: {TYPE: "aws-lc", VERSION: "v1.73.0"}}
+          # Custom OpenSSLs
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "3.4.8"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "3.5.10"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "3.6.5"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4", CONFIG_FLAGS: "no-legacy", NO_LEGACY: "0"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4", CONFIG_FLAGS: "no-legacy", NO_LEGACY: "1"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.1.1"}}
+          # Latest commit on the OpenSSL master branch, as of Dec 22, 2026.
+          - {VERSION: "3.14", NOXSESSION: "tests-cryptography-main", OPENSSL: {TYPE: "openssl", VERSION: "6bff038d4c7b5cf7224e3dbed292c11b14586dcc"}}
+          # Latest tag of AWS-LC main branch, as of Dec 22, 2026.
+          - {VERSION: "3.14", NOXSESSION: "tests-cryptography-main", OPENSSL: {TYPE: "aws-lc", VERSION: "v5.19.0"}}
           # Meta
           - {VERSION: "3.9", NOXSESSION: "check-manifest"}
           - {VERSION: "3.11", NOXSESSION: "lint"}
@@ -61,50 +71,150 @@ jobs:
         with:
           python-version: ${{ matrix.PYTHON.VERSION }}
           activate-environment: true
-      - name: Cache custom OpenSSL
-        if: matrix.PYTHON.OPENSSL
-        id: ossl-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/ossl
-          key: ossl-${{ matrix.PYTHON.OPENSSL.TYPE }}-${{ matrix.PYTHON.OPENSSL.VERSION }}
       - name: Build custom OpenSSL
-        if: matrix.PYTHON.OPENSSL && steps.ossl-cache.outputs.cache-hit != 'true'
-        run: |
-          git clone --depth 1 --branch ${{ matrix.PYTHON.OPENSSL.VERSION }} https://github.com/aws/aws-lc.git
-          cmake -GNinja -B aws-lc/build -S aws-lc -DCMAKE_INSTALL_PREFIX="${HOME}/ossl" -DBUILD_TESTING=OFF
-          ninja -C aws-lc/build install
-          rm -rf aws-lc/
-      - name: Set up custom OpenSSL env
+        uses: ./.github/actions/build-openssl
+        with:
+          type: ${{ matrix.PYTHON.OPENSSL.TYPE }}
+          version: ${{ matrix.PYTHON.OPENSSL.VERSION }}
+          config-flags: ${{ matrix.PYTHON.OPENSSL.CONFIG_FLAGS }}
         if: matrix.PYTHON.OPENSSL
-        run: |
-          cargo install bindgen-cli
-          echo "OPENSSL_DIR=${HOME}/ossl" >> $GITHUB_ENV
+      # cryptography needs this to build against AWS-LC
+      - run: cargo install bindgen-cli
+        if: matrix.PYTHON.OPENSSL.TYPE == 'aws-lc'
       - run: uv pip install 'nox[uv]'
       - run: nox
         env:
           NOXSESSION: ${{ matrix.PYTHON.NOXSESSION }}
+          CRYPTOGRAPHY_OPENSSL_NO_LEGACY: ${{ matrix.PYTHON.OPENSSL.NO_LEGACY }}
       - uses: ./.github/actions/upload-coverage
 
-  linux-docker:
-    runs-on: ubuntu-latest
-    container: ghcr.io/pyca/cryptography-runner-${{ matrix.TEST.CONTAINER }}
+  distros:
+    runs-on: ${{ matrix.IMAGE.RUNNER }}
+    container:
+      image: ghcr.io/pyca/cryptography-runner-${{ matrix.IMAGE.IMAGE }}
+      # register-qemu-arm needs this
+      options: ${{ endsWith(matrix.IMAGE.IMAGE, ':armv7l') && '--privileged' || '' }}
     strategy:
       fail-fast: false
       matrix:
-        TEST:
-          # cryptography-main used since there's no wheel
-          - {CONTAINER: "ubuntu-rolling", NOXSESSION: "tests-cryptography-main"}
-    name: "${{ matrix.TEST.NOXSESSION }} on ${{ matrix.TEST.CONTAINER }}"
+        IMAGE:
+          - {IMAGE: "bookworm", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "trixie", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "sid", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "ubuntu-jammy", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "ubuntu-noble", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "ubuntu-resolute", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "ubuntu-rolling", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "fedora", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "centos-stream9", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "centos-stream10", RUNNER: "ubuntu-latest"}
+
+          - {IMAGE: "ubuntu-rolling:aarch64", RUNNER: "ubuntu-24.04-arm"}
+          - {IMAGE: "ubuntu-rolling:armv7l", RUNNER: "ubuntu-24.04-arm"}
+          - {IMAGE: "ubuntu-rolling:ppc64le", RUNNER: "ubuntu-24.04-ppc64le-p10"}
+    name: "tests on ${{ matrix.IMAGE.IMAGE }}"
+    steps:
+      - name: Run 32-bit ARM code under QEMU if the CPU can't
+        run: register-qemu-arm
+        shell: busybox-static sh -e {0}
+        if: endsWith(matrix.IMAGE.IMAGE, ':armv7l')
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: /venv/bin/python -m pip install 'nox[uv]'
+      - run: /venv/bin/nox
+        env:
+          RUSTUP_HOME: /root/.rustup
+          # OPENSSL_ENABLE_SHA1_SIGNATURES is for CentOS 9 Stream
+          OPENSSL_ENABLE_SHA1_SIGNATURES: 1
+          NOXSESSION: tests
+      - uses: ./.github/actions/upload-coverage
+
+  alpine:
+    runs-on: ${{ matrix.IMAGE.RUNNER }}
+    container:
+      image: ghcr.io/pyca/cryptography-runner-${{ matrix.IMAGE.IMAGE }}
+      volumes:
+        - /staticnodehost:/staticnodecontainer:rw,rshared
+        - /staticnodehost/24:/__e/node24:ro,rshared
+    strategy:
+      fail-fast: false
+      matrix:
+        IMAGE:
+          - {IMAGE: "alpine", RUNNER: "ubuntu-latest"}
+          - {IMAGE: "alpine:aarch64", RUNNER: "ubuntu-24.04-arm"}
+    name: "tests on ${{ matrix.IMAGE.IMAGE }}"
+    steps:
+      - name: Ridiculous-er workaround for static node
+        run: |
+          cp -R /staticnode/* /staticnodecontainer/
+      - name: Ridiculous alpine workaround for actions support on arm64
+        run: |
+          # This modifies /etc/os-release so the JS actions
+          # from GH can't detect that it's on alpine:aarch64. It will
+          # then use a glibc nodejs, which works fine when gcompat
+          # is installed in the container (which it is)
+          sed -i "s:ID=alpine:ID=NotpineForGHA:" /etc/os-release
+        if: matrix.IMAGE.IMAGE == 'alpine:aarch64'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: /venv/bin/python -m pip install 'nox[uv]'
+      - run: /venv/bin/nox
+        env:
+          RUSTUP_HOME: /root/.rustup
+          NOXSESSION: tests
+      - uses: ./.github/actions/upload-coverage
+
+  macos:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        PYTHON: ["3.9", "3.14", "3.14t"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: /venv/bin/pip install nox
-      - run: /venv/bin/nox
+      - name: Setup python
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.PYTHON }}
+          activate-environment: true
+      - run: uv pip install 'nox[uv]'
+      - run: nox
         env:
-          RUSTUP_HOME: /root/.rustup
-          NOXSESSION: ${{ matrix.TEST.NOXSESSION }}
+          NOXSESSION: tests-wheel
+          SSL_CERT_FILE: /etc/ssl/cert.pem
+      - uses: ./.github/actions/upload-coverage
+
+  windows:
+    runs-on: ${{ matrix.WINDOWS.RUNNER }}
+    strategy:
+      fail-fast: false
+      matrix:
+        WINDOWS:
+          - {ARCH: "x86_64", RUNNER: "windows-latest"}
+          - {ARCH: "aarch64", RUNNER: "windows-11-arm"}
+        PYTHON: ["3.11", "3.14", "3.14t"]
+        exclude:
+          - WINDOWS: {ARCH: "aarch64", RUNNER: "windows-11-arm"}
+            PYTHON: "3.11"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # On Windows arm64 a bare version request gets uv the x86_64 (emulated)
+      # interpreter, so ask for the one we want by name.
+      - name: Setup python
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: cpython-${{ matrix.PYTHON }}-windows-${{ matrix.WINDOWS.ARCH }}-none
+          activate-environment: true
+      - run: uv pip install "nox[uv]"
+      - run: nox
+        env:
+          NOXSESSION: tests-wheel
       - uses: ./.github/actions/upload-coverage
 
   linux-downstream:
@@ -133,7 +243,7 @@ jobs:
 
   all-green:
     runs-on: ubuntu-latest
-    needs: [linux, linux-docker, linux-downstream]
+    needs: [linux, distros, alpine, macos, windows, linux-downstream]
     if: ${{ always() }}
     timeout-minutes: 3
     steps:
