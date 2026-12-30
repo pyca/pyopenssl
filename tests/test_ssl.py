@@ -1342,7 +1342,7 @@ class TestContext:
     @pytest.mark.skipif(
         not platform.startswith("linux"),
         reason="Loading fallback paths is a linux-specific behavior to "
-        "accommodate pyca/cryptography manylinux wheels",
+        "accommodate manylinux wheels",
     )
     def test_fallback_default_verify_paths(
         self, monkeypatch: pytest.MonkeyPatch

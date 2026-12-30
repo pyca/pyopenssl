@@ -1,12 +1,12 @@
 name: Build custom OpenSSL
-description: Builds OpenSSL/AWS-LC from source, with caching, and exports the environment variables needed to build cryptography against it
+description: Builds OpenSSL/LibreSSL/BoringSSL/AWS-LC from source, with caching, and exports the environment variables needed to build pyOpenSSL against it
 
 inputs:
   type:
-    description: "openssl or aws-lc"
+    description: "openssl, libressl, boringssl, or aws-lc"
     required: true
   version:
-    description: "Version to build, or a git commit for openssl"
+    description: "Version to build, or a git commit for openssl/boringssl"
     required: true
   config-flags:
     description: "Extra configure flags, appended to the defaults"
@@ -70,9 +70,9 @@ runs:
         fi
       shell: bash
 
-    - name: Set CFLAGS/RUSTFLAGS
+    - name: Set CFLAGS/LDFLAGS
       run: |
         echo "OPENSSL_DIR=${OSSL_PATH}" >> $GITHUB_ENV
         echo "CFLAGS=${CFLAGS} -Werror=implicit-function-declaration" >> $GITHUB_ENV
-        echo "RUSTFLAGS=-Clink-arg=-Wl,-rpath=${OSSL_PATH}/lib -Clink-arg=-Wl,-rpath=${OSSL_PATH}/lib64" >> $GITHUB_ENV
+        echo "LDFLAGS=${LDFLAGS} -Wl,-rpath,${OSSL_PATH}/lib -Wl,-rpath,${OSSL_PATH}/lib64" >> $GITHUB_ENV
       shell: bash

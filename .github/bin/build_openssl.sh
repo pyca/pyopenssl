@@ -28,6 +28,27 @@ if [[ "${TYPE}" == "openssl" ]]; then
   # delete binaries we don't need
   rm -rf "${OSSL_PATH}/bin"
   popd
+elif [[ "${TYPE}" == "libressl" ]]; then
+  curl -LO "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${VERSION}.tar.gz"
+  tar zxf "libressl-${VERSION}.tar.gz"
+  pushd "libressl-${VERSION}"
+  cmake -GNinja -B build -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF -DLIBRESSL_APPS=OFF -DLIBRESSL_TESTS=OFF -DCMAKE_INSTALL_PREFIX="${OSSL_PATH}"
+  ninja -C build install
+  # delete binaries, libtls, and docs we don't need. can't skip install/compile sadly
+  rm -rf "${OSSL_PATH}/bin"
+  rm -rf "${OSSL_PATH}/share"
+  rm -rf "${OSSL_PATH}/lib/libtls*"
+  popd
+elif [[ "${TYPE}" == "boringssl" ]]; then
+  git clone https://boringssl.googlesource.com/boringssl
+  pushd boringssl
+  git checkout "${VERSION}"
+  cmake -GNinja -B build -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=RelWithAsserts -DCMAKE_INSTALL_PREFIX="${OSSL_PATH}"
+  ninja -C build install
+  # delete binaries we don't need
+  rm -rf "${OSSL_PATH}/bin"
+  popd
+  rm -rf boringssl/
 elif [[ "${TYPE}" == "aws-lc" ]]; then
   git clone https://github.com/aws/aws-lc.git
   pushd aws-lc

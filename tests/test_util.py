@@ -13,6 +13,8 @@ class TestErrors:
         :func:`exception_from_error_queue` raises ``ValueError`` when it
         encounters an OpenSSL error code which does not have a reason string.
         """
+        # Other tests can leave errors in the queue
+        lib.ERR_clear_error()
         lib.ERR_put_error(lib.ERR_LIB_EVP, 0, 1112, b"", 10)
         with pytest.raises(ValueError) as exc:
             exception_from_error_queue(ValueError)
