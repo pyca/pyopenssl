@@ -1,8 +1,12 @@
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "*.*.*"
+    inputs:
+      run_id:
+        description: The run of wheel-builder to publish.
+        required: true
+  workflow_run:
+    workflows: ["Wheel Builder"]
+    types: [completed]
 
 name: release
 
@@ -10,17 +14,17 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build distributions for PyPI
-    uses: ./.github/workflows/wheel-builder.yml
-
   pypi:
     name: Publish to PyPI
     runs-on: ubuntu-latest
-    needs:
-      - build
+    # We're not actually verifying that the triggering push event was for a
+    # tag, because github doesn't expose enough information to do so.
+    # wheel-builder.yml currently only has push events for tags.
+    if: github.repository_owner == 'pyca' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
 
     permissions:
+      # Used to download the artifacts from the wheel-builder run.
+      actions: read
       # Used to authenticate to PyPI via OIDC.
       id-token: write
 
@@ -28,12 +32,14 @@ jobs:
       - name: fetch dists
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          run-id: ${{ github.event.inputs.run_id || github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
           pattern: pyopenssl-*
+          # Put the files from every artifact directly in dist/
           merge-multiple: true
           path: dist/
 
       - name: publish
-        if: github.event_name == 'push'
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
         with:
           attestations: true

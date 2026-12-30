@@ -27,18 +27,6 @@ if [[ "${TYPE}" == "openssl" ]]; then
   make install_sw install_ssldirs
   # delete binaries we don't need
   rm -rf "${OSSL_PATH}/bin"
-  # For OpenSSL 3.0.0 set up the FIPS config. This does not activate it by
-  # default, but allows programmatic activation at runtime
-  if [[ "${CONFIG_FLAGS}" =~ enable-fips ]]; then
-      # As of alpha16 we have to install it separately and enable it in the config flags
-      make -j"$(nproc)" install_fips
-      pushd "${OSSL_PATH}"
-      # include the conf file generated as part of install_fips
-      sed -i "s:# .include fipsmodule.cnf:.include $(pwd)/ssl/fipsmodule.cnf:" ssl/openssl.cnf
-      # uncomment the FIPS section
-      sed -i 's:# fips = fips_sect:fips = fips_sect:' ssl/openssl.cnf
-      popd
-  fi
   popd
 elif [[ "${TYPE}" == "libressl" ]]; then
   curl -LO "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${VERSION}.tar.gz"
