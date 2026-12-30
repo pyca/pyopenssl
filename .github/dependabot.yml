@@ -8,3 +8,13 @@ updates:
       interval: "daily"
     cooldown:
       default-days: 7
+
+  - package-ecosystem: "uv"
+    directory: "/.github/requirements/"
+    schedule:
+      interval: "daily"
+    allow:
+      # Also update indirect dependencies
+      - dependency-type: "all"
+    cooldown:
+      default-days: 7
