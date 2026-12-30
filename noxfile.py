@@ -46,7 +46,6 @@ def tests(session: nox.Session) -> None:
     if cryptography_version == "main":
         session.install("git+https://github.com/pyca/cryptography.git")
 
-    session.run("openssl", "version", external=True)
     session.run("coverage", "run", "--parallel", "-m", "OpenSSL.debug")
     session.run(
         "coverage", "run", "--parallel", "-m", "pytest", "-v", *session.posargs

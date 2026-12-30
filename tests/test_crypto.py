@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import base64
 import pathlib
+import ssl
 import sys
 import typing
 from datetime import datetime, timedelta, timezone
-from subprocess import PIPE, Popen
 
 import pytest
 from cryptography import x509
@@ -2015,16 +2015,6 @@ class TestX509Store:
             store.load_locations(cafile=str(invalid_ca_file))
 
 
-def _runopenssl(pem: bytes, *args: bytes) -> bytes:
-    """
-    Run the command line openssl tool with the given arguments and write
-    the given PEM to its stdin.  Not safe for quotes.
-    """
-    proc = Popen([b"openssl", *list(args)], stdin=PIPE, stdout=PIPE)
-    output, _ = proc.communicate(pem)
-    return output
-
-
 class TestLoadPublicKey:
     """
     Tests for :func:`load_publickey`.
@@ -2277,7 +2267,7 @@ class TestFunction:
         dumped_pem = dump_certificate(FILETYPE_PEM, cert)
         assert dumped_pem == root_cert_pem
         dumped_der = dump_certificate(FILETYPE_ASN1, cert)
-        good_der = _runopenssl(dumped_pem, b"x509", b"-outform", b"DER")
+        good_der = ssl.PEM_cert_to_DER_cert(dumped_pem.decode("ascii"))
         assert dumped_der == good_der
         cert2 = load_certificate(FILETYPE_ASN1, dumped_der)
         dumped_pem2 = dump_certificate(FILETYPE_PEM, cert2)
