@@ -1,7 +1,3 @@
-# This file is dual licensed under the terms of the Apache License, Version
-# 2.0, and the BSD License. See the LICENSE file in the root of this repository
-# for complete details.
-
 from __future__ import annotations
 
 
@@ -179,6 +175,10 @@ def cryptography_has_ssl_get0_group_name() -> list[str]:
     return ["SSL_get0_group_name"]
 
 
+def cryptography_has_providers() -> list[str]:
+    return ["OSSL_PROVIDER_load"]
+
+
 # This is a mapping of
 # {condition: function-returning-names-dependent-on-that-condition} so we can
 # loop over them and delete unsupported names at runtime. It will be removed
@@ -218,4 +218,5 @@ CONDITIONAL_NAMES = {
     "Cryptography_HAS_SSL_GET0_GROUP_NAME": (
         cryptography_has_ssl_get0_group_name
     ),
+    "Cryptography_HAS_PROVIDERS": cryptography_has_providers,
 }

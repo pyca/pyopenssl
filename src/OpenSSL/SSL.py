@@ -770,9 +770,9 @@ def _make_requires(flag: int, error: str) -> Callable[[_T], _T]:
     """
     Builds a decorator that ensures that functions that rely on OpenSSL
     functions that are not present in this build raise NotImplementedError,
-    rather than AttributeError coming out of cryptography.
+    rather than AttributeError coming out of the bindings.
 
-    :param flag: A cryptography flag that guards the functions, e.g.
+    :param flag: A bindings flag that guards the functions, e.g.
         ``Cryptography_HAS_NEXTPROTONEG``.
     :param error: The string to be used in the exception if the flag is false.
     """
@@ -1034,13 +1034,13 @@ class Context:
         """
         Specify that the platform provided CA certificates are to be used for
         verification purposes. This method has some caveats related to the
-        binary wheels that cryptography (pyOpenSSL's primary dependency) ships:
+        binary wheels that pyOpenSSL ships:
 
         *   macOS will only load certificates using this method if the user has
             the ``openssl@3`` `Homebrew <https://brew.sh>`_ formula installed
             in the default location.
         *   Windows will not work.
-        *   manylinux cryptography wheels will work on most common Linux
+        *   manylinux wheels will work on most common Linux
             distributions in pyOpenSSL 17.1.0 and above.  pyOpenSSL detects the
             manylinux wheel and attempts to load roots via a fallback path.
 
@@ -1061,7 +1061,8 @@ class Context:
             default_dir = _ffi.string(_lib.X509_get_default_cert_dir())
             default_file = _ffi.string(_lib.X509_get_default_cert_file())
             # Now we check to see if the default_dir and default_file are set
-            # to the exact values we use in our manylinux builds. If they are
+            # to the exact values we use in our manylinux builds (they use the
+            # same OpenSSL as cryptography's, hence the paths). If they are
             # then we know to load the fallbacks
             if (
                 default_dir == _CRYPTOGRAPHY_MANYLINUX_CA_DIR
@@ -1088,7 +1089,7 @@ class Context:
     ) -> None:
         """
         Default verify paths are based on the compiled version of OpenSSL.
-        However, when pyca/cryptography is compiled as a manylinux wheel
+        However, when pyOpenSSL is compiled as a manylinux wheel
         that compiled location can potentially be wrong. So, like Go, we
         will try a predefined set of paths and attempt to load roots
         from there.

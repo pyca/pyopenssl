@@ -50,9 +50,6 @@ jobs:
           - {VERSION: "3.12", NOXSESSION: "tests-cryptography-minimum"}
           - {VERSION: "3.13", NOXSESSION: "tests-cryptography-minimum"}
           - {VERSION: "pypy3.11", NOXSESSION: "tests-cryptography-minimum"}
-          # Cryptography wheels
-          - {VERSION: "3.9", NOXSESSION: "tests-cryptography-minimum-wheel"}
-          - {VERSION: "3.9", NOXSESSION: "tests-wheel"}
           # Random order
           - {VERSION: "3.9", NOXSESSION: "tests-random-order"}
           # Custom OpenSSLs
@@ -60,13 +57,21 @@ jobs:
           - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "3.5.10"}}
           - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "3.6.5"}}
           - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4"}}
+          # no-sock removes most of what the test suite uses
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4", CONFIG_FLAGS: "no-engine no-rc2 no-srtp no-ct no-psk no-sock"}, TESTS: "tests/test_bindings.py"}
           - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4", CONFIG_FLAGS: "no-legacy", NO_LEGACY: "0"}}
           - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.0.4", CONFIG_FLAGS: "no-legacy", NO_LEGACY: "1"}}
           - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "4.1.1"}}
+          # pyOpenSSL's test suite has never supported LibreSSL or BoringSSL, so
+          # only check that the bindings work.
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "libressl", VERSION: "4.3.5"}, TESTS: "tests/test_bindings.py"}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "libressl", VERSION: "4.4.1"}, TESTS: "tests/test_bindings.py"}
+          # Latest commit on the BoringSSL main branch, as of Dec 22, 2026.
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "boringssl", VERSION: "44fd7610cb31e1be32736ed9028073f446cc6976"}, TESTS: "tests/test_bindings.py"}
           # Latest commit on the OpenSSL master branch, as of Dec 22, 2026.
-          - {VERSION: "3.14", NOXSESSION: "tests-cryptography-main", OPENSSL: {TYPE: "openssl", VERSION: "6bff038d4c7b5cf7224e3dbed292c11b14586dcc"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "openssl", VERSION: "6bff038d4c7b5cf7224e3dbed292c11b14586dcc"}}
           # Latest tag of AWS-LC main branch, as of Dec 22, 2026.
-          - {VERSION: "3.14", NOXSESSION: "tests-cryptography-main", OPENSSL: {TYPE: "aws-lc", VERSION: "v5.19.0"}}
+          - {VERSION: "3.14", NOXSESSION: "tests", OPENSSL: {TYPE: "aws-lc", VERSION: "v5.19.0"}}
           # Distros
           - {IMAGE: "bookworm", NOXSESSION: "tests"}
           - {IMAGE: "trixie", NOXSESSION: "tests"}
@@ -84,17 +89,17 @@ jobs:
           - {IMAGE: "ubuntu-rolling:ppc64le", NOXSESSION: "tests", OS: "ubuntu-24.04-ppc64le-p10"}
           - {IMAGE: "alpine:aarch64", NOXSESSION: "tests", OS: "ubuntu-24.04-arm"}
           # macOS
-          - {VERSION: "3.9", NOXSESSION: "tests-wheel", OS: "macos-26"}
-          - {VERSION: "3.14", NOXSESSION: "tests-wheel", OS: "macos-26"}
-          - {VERSION: "3.14t", NOXSESSION: "tests-wheel", OS: "macos-26"}
+          - {VERSION: "3.9", NOXSESSION: "tests", OS: "macos-26", INFRA_OPENSSL: "macos-arm64"}
+          - {VERSION: "3.14", NOXSESSION: "tests", OS: "macos-26", INFRA_OPENSSL: "macos-arm64"}
+          - {VERSION: "3.14t", NOXSESSION: "tests", OS: "macos-26", INFRA_OPENSSL: "macos-arm64"}
           # Windows
-          - {VERSION: "3.11", NOXSESSION: "tests-wheel", OS: "windows-latest"}
-          - {VERSION: "3.14", NOXSESSION: "tests-wheel", OS: "windows-latest"}
-          - {VERSION: "3.14t", NOXSESSION: "tests-wheel", OS: "windows-latest"}
+          - {VERSION: "3.11", NOXSESSION: "tests", OS: "windows-latest", INFRA_OPENSSL: "win64"}
+          - {VERSION: "3.14", NOXSESSION: "tests", OS: "windows-latest", INFRA_OPENSSL: "win64"}
+          - {VERSION: "3.14t", NOXSESSION: "tests", OS: "windows-latest", INFRA_OPENSSL: "win64"}
           # A bare version gets the x86_64 (emulated) interpreter from uv, so ask
           # for the one we want by name.
-          - {VERSION: "cpython-3.14-windows-aarch64-none", NOXSESSION: "tests-wheel", OS: "windows-11-arm"}
-          - {VERSION: "cpython-3.14t-windows-aarch64-none", NOXSESSION: "tests-wheel", OS: "windows-11-arm"}
+          - {VERSION: "cpython-3.14-windows-aarch64-none", NOXSESSION: "tests", OS: "windows-11-arm", INFRA_OPENSSL: "arm64"}
+          - {VERSION: "cpython-3.14t-windows-aarch64-none", NOXSESSION: "tests", OS: "windows-11-arm", INFRA_OPENSSL: "arm64"}
           # Meta
           - {VERSION: "3.9", NOXSESSION: "check-manifest"}
           - {VERSION: "3.11", NOXSESSION: "lint"}
@@ -139,11 +144,26 @@ jobs:
           version: ${{ matrix.CONFIG.OPENSSL.VERSION }}
           config-flags: ${{ matrix.CONFIG.OPENSSL.CONFIG_FLAGS }}
         if: matrix.CONFIG.OPENSSL
-      # cryptography needs this to build against AWS-LC
-      - run: cargo install bindgen-cli
-        if: matrix.CONFIG.OPENSSL.TYPE == 'aws-lc'
+      - name: Download OpenSSL
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
+        with:
+          repo: pyca/infra
+          workflow: ${{ matrix.CONFIG.INFRA_OPENSSL == 'macos-arm64' && 'build-macos-openssl.yml' || 'build-windows-openssl.yml' }}
+          branch: main
+          workflow_conclusion: success
+          name: openssl-${{ matrix.CONFIG.INFRA_OPENSSL }}
+          path: ${{ runner.temp }}/openssl
+          github_token: ${{ github.token }}
+        if: matrix.CONFIG.INFRA_OPENSSL
+      - name: Use the downloaded OpenSSL
+        run: |
+          echo "OPENSSL_DIR=${RUNNER_TEMP}/openssl" >> $GITHUB_ENV
+          echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
+          echo "MACOSX_DEPLOYMENT_TARGET=11.0" >> $GITHUB_ENV
+        shell: bash
+        if: matrix.CONFIG.INFRA_OPENSSL
       - run: uv pip install 'nox[uv]'
-      - run: nox
+      - run: nox -- ${{ matrix.CONFIG.TESTS }}
         env:
           NOXSESSION: ${{ matrix.CONFIG.NOXSESSION }}
           CRYPTOGRAPHY_OPENSSL_NO_LEGACY: ${{ matrix.CONFIG.OPENSSL.NO_LEGACY }}
