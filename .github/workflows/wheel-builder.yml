@@ -3,12 +3,14 @@ permissions:
   contents: read
 on:
   workflow_dispatch:
-  # release.yml calls this to build what it uploads to PyPI.
-  workflow_call:
+  # Do not add any non-tag push events without updating release.yml. If you do,
+  # it'll upload wheels to PyPI.
+  push:
+    tags:
+      - "*.*.*"
   pull_request:
     paths:
       - .github/workflows/wheel-builder.yml
-      - .github/workflows/release.yml
       - .github/bin/wheel_smoketest.sh
       - .github/requirements/**
       - pyproject.toml
