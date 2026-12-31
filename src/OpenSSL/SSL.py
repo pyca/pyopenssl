@@ -1425,6 +1425,10 @@ class Context:
         """
         Select a curve to use for ECDHE key exchange.
 
+        This replaces the context's supported group list with the given
+        curve. On OpenSSL 3.5 and later the default ``X25519MLKEM768``
+        hybrid group is therefore disabled.
+
         :param curve: A curve instance from cryptography
             (:class:`~cryptogragraphy.hazmat.primitives.asymmetric.ec.EllipticCurve`).
             Alternatively (deprecated) a curve object from either
