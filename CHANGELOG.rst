@@ -4,6 +4,13 @@ Changelog
 Versions are year-based with a strict backward-compatibility policy.
 The third digit is only for regressions.
 
+26.6.0 (UNRELEASED)
+-------------------
+Changes:
+^^^^^^^^
+
+- Added ``OpenSSL.SSL.Context.set_groups`` and ``OpenSSL.SSL.Connection.set_groups`` to set allowed groups/curves.
+
 26.5.1 (2026-12-02)
 -------------------
 
@@ -16,6 +23,7 @@ Deprecations:
 Changes:
 ^^^^^^^^
 
+<<<<<<< HEAD
 - Fixed invalid markup in the changelog that prevented 26.5.0 from being uploaded to PyPI. There are no other changes from 26.5.0.
 
 
