@@ -68,6 +68,7 @@ from OpenSSL.crypto import (
 from OpenSSL.SSL import (
     DTLS_METHOD,
     NO_OVERLAPPING_PROTOCOLS,
+    OP_CIPHER_SERVER_PREFERENCE,
     OP_COOKIE_EXCHANGE,
     OP_NO_COMPRESSION,
     OP_NO_QUERY_MTU,
@@ -918,6 +919,43 @@ class TestContext:
         context = Context(SSLv23_METHOD)
         options = context.set_options(OP_NO_SSLv2)
         assert options & OP_NO_SSLv2 == OP_NO_SSLv2
+
+    def test_get_options(self) -> None:
+        """
+        `Context.get_options` returns the current option bitmask for the
+        context, reflecting options added via `Context.set_options`.
+        """
+        assert OP_NO_TICKET != 0
+        assert OP_CIPHER_SERVER_PREFERENCE != 0
+
+        context = Context(SSLv23_METHOD)
+        initial = context.get_options()
+        assert isinstance(initial, int)
+        assert initial & OP_NO_TICKET == 0
+        assert initial & OP_CIPHER_SERVER_PREFERENCE == 0
+
+        after_first = context.set_options(OP_NO_TICKET)
+        assert context.get_options() == after_first
+        assert context.get_options() & OP_NO_TICKET == OP_NO_TICKET
+        assert context.get_options() & OP_CIPHER_SERVER_PREFERENCE == 0
+
+        after_second = context.set_options(OP_CIPHER_SERVER_PREFERENCE)
+        assert context.get_options() == after_second
+        assert context.get_options() & OP_NO_TICKET == OP_NO_TICKET
+        assert (
+            context.get_options() & OP_CIPHER_SERVER_PREFERENCE
+            == OP_CIPHER_SERVER_PREFERENCE
+        )
+
+    def test_get_options_after_use(self) -> None:
+        """
+        `Context.get_options` remains callable after a `Connection` has been
+        created from the `Context`.
+        """
+        context = Context(SSLv23_METHOD)
+        expected = context.set_options(OP_NO_TICKET)
+        Connection(context, None)
+        assert context.get_options() == expected
 
     def test_set_mode_wrong_args(self) -> None:
         """

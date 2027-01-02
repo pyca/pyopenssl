@@ -4,6 +4,15 @@ Changelog
 Versions are year-based with a strict backward-compatibility policy.
 The third digit is only for regressions.
 
+Unreleased
+----------
+
+Changes:
+^^^^^^^^
+
+- Added ``OpenSSL.SSL.Context.get_options()`` to retrieve the option bitmask set on a ``Context``.
+
+
 26.5.1 (2026-12-02)
 -------------------
 

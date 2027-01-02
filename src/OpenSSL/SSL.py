@@ -1709,6 +1709,15 @@ class Context:
 
         return _lib.SSL_CTX_set_options(self._context, options)
 
+    def get_options(self) -> int:
+        """
+        Get the options set on this context, as configured by
+        :meth:`set_options`.
+
+        :return: The current option bitmask.
+        """
+        return _lib.SSL_CTX_get_options(self._context)
+
     @_require_not_used
     def set_mode(self, mode: int) -> int:
         """
