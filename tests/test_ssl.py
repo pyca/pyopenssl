@@ -4004,6 +4004,45 @@ class TestConnectionSendall:
         server.sendall(memoryview(b"x"))
         assert client.recv(1) == b"x"
 
+    def test_multibyte_memoryview(self) -> None:
+        """
+        When passed a multi-byte memoryview where ``len(buf)`` is smaller than
+        the byte length, `Connection.sendall` transmits all bytes.
+        """
+        server, client = loopback()
+        message = b"abcdefgh"
+        assert server.sendall(memoryview(message).cast("I")) == len(message)
+        assert client.recv(len(message)) == message
+
+    def test_multidimensional_memoryview(self) -> None:
+        """
+        When passed a C-contiguous multi-dimensional memoryview,
+        `Connection.sendall` transmits all bytes.
+        """
+        server, client = loopback()
+        message = b"abcdefgh"
+        assert server.sendall(
+            memoryview(message).cast("B", shape=(2, 4))
+        ) == len(message)
+        assert client.recv(len(message)) == message
+
+    def test_long_multibyte_memoryview(self) -> None:
+        """
+        When passed a multi-byte memoryview spanning multiple ``SSL_write``
+        calls, `Connection.sendall` advances by byte count and transmits all
+        bytes.
+        """
+        server, client = loopback()
+        message = b"x" * (1024 * 32 - 4) + b"yz12"
+        assert server.sendall(memoryview(message).cast("I")) == len(message)
+        accum = []
+        received = 0
+        while received < len(message):
+            data = client.recv(1024)
+            accum.append(data)
+            received += len(data)
+        assert message == b"".join(accum)
+
     def test_long(self) -> None:
         """
         `Connection.sendall` transmits all the bytes in the string passed to it
