@@ -75,6 +75,15 @@ Context, Connection.
     When this option is used, the session ticket extension will not be used.
 
 
+.. py:data:: OP_CLEANSE_PLAINTEXT
+
+    Constant used with :py:meth:`set_options` of Context objects.
+
+    When this option is used, OpenSSL cleanses its internal copies of
+    deciphered application data after passing the data to the application.
+    It requires OpenSSL 3.0 or later; on older versions it is ``0``.
+
+
 .. py:data:: OP_NO_COMPRESSION
 
     Constant used with :py:meth:`set_options` of Context objects.

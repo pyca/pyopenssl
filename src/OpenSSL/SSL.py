@@ -69,6 +69,7 @@ __all__ = [
     "OPENSSL_VERSION",
     "OPENSSL_VERSION_NUMBER",
     "OP_ALL",
+    "OP_CLEANSE_PLAINTEXT",
     "OP_CIPHER_SERVER_PREFERENCE",
     "OP_DONT_INSERT_EMPTY_FRAGMENTS",
     "OP_EPHEMERAL_RSA",
@@ -232,6 +233,14 @@ try:
 except AttributeError:
     OP_COOKIE_EXCHANGE = None
 OP_NO_TICKET: int = _lib.SSL_OP_NO_TICKET
+
+# ``SSL_OP_CLEANSE_PLAINTEXT`` was added in OpenSSL 3.0.  It is not yet
+# exposed by ``cryptography``'s bindings, so fall back to the value from
+# ``openssl/ssl.h`` (``SSL_OP_BIT(1)``) on OpenSSL 3+.
+try:
+    OP_CLEANSE_PLAINTEXT: int = _lib.SSL_OP_CLEANSE_PLAINTEXT
+except AttributeError:
+    OP_CLEANSE_PLAINTEXT = 0x00000002 if OPENSSL_VERSION_NUMBER >= 0x30000000 else 0
 
 try:
     OP_NO_RENEGOTIATION: int = _lib.SSL_OP_NO_RENEGOTIATION
