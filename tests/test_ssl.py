@@ -68,6 +68,7 @@ from OpenSSL.crypto import (
 from OpenSSL.SSL import (
     DTLS_METHOD,
     NO_OVERLAPPING_PROTOCOLS,
+    OP_CLEANSE_PLAINTEXT,
     OP_COOKIE_EXCHANGE,
     OP_NO_COMPRESSION,
     OP_NO_QUERY_MTU,
@@ -4130,6 +4131,20 @@ class TestConstants:
         value of `SSL_OP_COOKIE_EXCHANGE` defined by `openssl/ssl.h`.
         """
         assert OP_COOKIE_EXCHANGE == 0x2000
+
+    @pytest.mark.skipif(
+        OP_CLEANSE_PLAINTEXT == 0,
+        reason="OP_CLEANSE_PLAINTEXT requires OpenSSL 3.0 or later",
+    )
+    def test_op_cleanse_plaintext(self) -> None:
+        """
+        The value of `OpenSSL.SSL.OP_CLEANSE_PLAINTEXT` is 0x2, the value
+        of `SSL_OP_CLEANSE_PLAINTEXT` defined by `openssl/ssl.h`, and a
+        `Context` accepts it via `set_options`.
+        """
+        assert OP_CLEANSE_PLAINTEXT == 0x00000002
+        context = Context(TLS_METHOD)
+        assert context.set_options(OP_CLEANSE_PLAINTEXT) & OP_CLEANSE_PLAINTEXT
 
     @pytest.mark.skipif(
         OP_NO_TICKET is None,
