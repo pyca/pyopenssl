@@ -4,6 +4,17 @@ Changelog
 Versions are year-based with a strict backward-compatibility policy.
 The third digit is only for regressions.
 
+Unreleased
+----------
+
+Changes:
+^^^^^^^^
+
+- Added ``OpenSSL.SSL.OP_CLEANSE_PLAINTEXT``, the OpenSSL 3.0 option that
+  makes OpenSSL cleanse its internal copies of deciphered application data.
+  [`#1302 <https://github.com/pyca/pyopenssl/issues/1302>`_]
+
+
 26.5.1 (2026-12-02)
 -------------------
 
