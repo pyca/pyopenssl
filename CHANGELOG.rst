@@ -4,6 +4,15 @@ Changelog
 Versions are year-based with a strict backward-compatibility policy.
 The third digit is only for regressions.
 
+Unreleased
+----------
+
+Changes:
+^^^^^^^^
+
+- Fixed ``Connection.sendall()`` truncating multi-byte or multi-dimensional buffers to ``len(buf)`` bytes instead of sending their full byte length.
+
+
 26.5.1 (2026-12-02)
 -------------------
 
